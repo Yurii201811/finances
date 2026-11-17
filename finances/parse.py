@@ -1438,6 +1438,12 @@ def _report_file(name, txns, meta):
           f" | {meta['pages']}p | {meta['columns']} money column(s)"
           f"{' | balance column dropped' if meta['balance_col_dropped'] else ''}")
     print(f"    {len(txns)} transactions | charges ${out:,.2f} | credits ${inn:,.2f}")
+    if not txns and not meta["period"] and st.new_balance is None:
+        print("    does not look like a statement: no period, balance or account summary\n")
+        return
+    if not txns:
+        print("    looks like a statement, but no transaction lines were found in it.")
+        print(f"    finances report-bank \"{name}\" writes its layout, scrambled, to report the bank.")
     if meta["credit_share"] > 0.6 and len(txns) >= 5:
         print(f"    !! {meta['credit_share'] * 100:.0f}% of these are credits — on a card "
               f"statement that is almost always a sign error, not a real month.")
@@ -1601,7 +1607,8 @@ def main():
         db.close()
 
     if not all_txns:
-        sys.exit("No transactions extracted. Try --dump-text ./raw to inspect the text layer.")
+        sys.exit("No transactions extracted. finances report-bank FILE shows what the parser "
+                 "saw, with your details scrambled.")
 
     for key, files in periods.items():
         if len(files) > 1 and key[2]:

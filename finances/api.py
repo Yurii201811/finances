@@ -263,6 +263,24 @@ def _coverage_dict(cov) -> dict:
 # Endpoints
 # --------------------------------------------------------------------------
 
+def _why_not(path: str, log: str) -> str:
+    """What to tell someone whose file did not go in, and what to do next."""
+    if "no text layer" in log:
+        return ("This PDF is a scan with no text in it. Install OCR to read it "
+                "(macOS: brew install ocrmypdf), or download the statement again as a "
+                "text PDF.")
+    if "password" in log.lower():
+        return "This PDF is password protected. Run: finances parse FILE --password ..."
+    if not sources.looks_like_statement(path):
+        return ("This does not look like a bank statement or export: it has no "
+                "statement period, balance or account summary.")
+    if path.lower().endswith(".pdf"):
+        return ("This looks like a statement, but its layout could not be read. "
+                "finances report-bank FILE makes a copy of the layout with your "
+                "details scrambled, to report the bank on GitHub.")
+    return "Could not read this file."
+
+
 class Api:
     """Each method returns a plain dict; the handler does the JSON and HTTP."""
 
@@ -802,6 +820,7 @@ class Api:
         result: dict = {"ok": ok, "file": safe, "replaced": replaced,
                         "log": (proc.stdout or "") + (proc.stderr or "")}
         if not ok:
+            result["error"] = _why_not(dest, result["log"])
             # A file that will not parse should not sit in PDFs/ pretending it
             # was accepted; the next full run would silently pick it up again.
             if not replaced:
@@ -809,7 +828,6 @@ class Api:
                     os.remove(dest)
                 except OSError:
                     pass
-            result["error"] = "Could not parse this statement."
             return result
 
         def mine(source):

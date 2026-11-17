@@ -25,6 +25,28 @@ from finances.database import FinanceDB
 from finances.models import Statement
 
 
+@unittest.skipUnless(support.has_pdfplumber(), "pdfplumber is not installed")
+class UploadRefusedTest(support.TempDirMixin, unittest.TestCase):
+    """A file that does not go in says why, and what to do about it."""
+
+    def upload(self, name: str, text: str) -> dict:
+        from finances import layout
+        a = api.Api(self.tmp_path("f.db"), self.tmp_path("PDFs"))
+        return a.upload(name, layout.to_pdf(text))
+
+    def test_a_pdf_that_is_not_a_statement(self):
+        r = self.upload("boarding-pass.pdf", "UNITED AIRLINES\nBoarding pass\nGate B12\n")
+        self.assertFalse(r["ok"])
+        self.assertIn("does not look like a bank statement", r["error"])
+        self.assertFalse(os.path.exists(self.tmp_path("PDFs/boarding-pass.pdf")))
+
+    def test_a_statement_whose_layout_is_not_read_points_at_report_bank(self):
+        r = self.upload("odd.pdf", "Example Bank\nStatement period 10/01/2026 to "
+                                   "10/31/2026\nNew Balance  12.00\n")
+        self.assertFalse(r["ok"])
+        self.assertIn("finances report-bank", r["error"])
+
+
 class GuardTest(support.TempDirMixin, unittest.TestCase):
     def setUp(self):
         super().setUp()
