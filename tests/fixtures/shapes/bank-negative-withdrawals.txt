@@ -1,0 +1,29 @@
+# finances layout v1
+# bank: Unknown
+# transactions: 4
+# Made up by hand: every name, number and amount here is invented.
+# A layout from a bank the parser has no file for:
+#   A checking account with deposits and withdrawals in separate tables,
+#   withdrawals printed negative, and no running balance to measure signs by.
+#
+        Example Savings Bank, N.A.
+        for October 1, 2026 to October 31, 2026
+        Account number: 0000 1111 2222
+
+        Account summary
+        Beginning balance on October 1, 2026                    $1,000.00
+        Deposits and other additions                             2,000.00
+        Withdrawals and other subtractions                        -300.00
+        Ending balance on October 31, 2026                      $2,700.00
+
+        Deposits and other additions
+        Date          Description                                  Amount
+        10/05/26      PAYROLL EXAMPLE CORP                      2,000.00
+        Total deposits and other additions                      $2,000.00
+
+        Withdrawals and other subtractions
+        Date          Description                                  Amount
+        10/07/26      CARD 1006 CORNER MARKET                       -100.00
+        10/12/26      ONLINE TRANSFER TO SAV 4410                  -150.00
+        10/20/26      CITY ELECTRIC                                 -50.00
+        Total withdrawals and other subtractions                 -$300.00

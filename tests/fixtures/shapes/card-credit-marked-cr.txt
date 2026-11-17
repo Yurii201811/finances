@@ -1,0 +1,22 @@
+# finances layout v1
+# bank: Unknown
+# transactions: 4
+# Made up by hand: every name, number and amount here is invented.
+# A layout from a bank the parser has no file for:
+#   A card that marks credits with a trailing CR, in the summary and the lines.
+#
+        Example Rewards Visa
+        Account Number ending in 7731
+        Statement Closing Date 10/28/2026
+        Billing Period 09/29/2026 - 10/28/2026
+
+        Previous Balance                    $420.00
+        Payments                            $420.00 CR
+        Purchases                           $187.64
+        New Balance                         $187.64
+
+        Trans Date   Post Date   Reference          Description                              Amount
+        10/02        10/03       8551234            PAYMENT RECEIVED THANK YOU              420.00 CR
+        10/05        10/06       8551235            BLUE CAFE PORTLAND OR                    12.40
+        10/11        10/12       8551236            HARDWARE CENTER #12                      97.24
+        10/20        10/21       8551237            BOOKSHOP DOWNTOWN                        78.00

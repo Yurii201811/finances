@@ -1,0 +1,26 @@
+# finances layout v1
+# bank: Unknown
+# transactions: 5
+# Made up by hand: every name, number and amount here is invented.
+# A layout from a bank the parser has no file for:
+#   A credit union checking account: separate Debit and Credit columns, a
+#   running balance, and a summary that says Deposits/Credits and Withdrawals/Debits.
+#
+        Example Federal Credit Union
+        Statement Period: 10/01/2026 - 10/31/2026
+        Member Number: 000123
+        SHARE DRAFT CHECKING  Account ending in 4821
+
+        Previous Balance                                   1,200.00
+        Deposits/Credits                                   2,000.00
+        Withdrawals/Debits                                   612.45
+        Ending Balance                                     2,587.55
+
+        Date        Description                         Debit          Credit         Balance
+        10/01       Beginning Balance                                                 1,200.00
+        10/03       ACH DEPOSIT EXAMPLE CO PAYROLL                      1,000.00      2,200.00
+        10/06       POS PURCHASE CORNER MARKET            42.45                       2,157.55
+        10/15       ACH DEBIT CITY WATER UTIL             70.00                       2,087.55
+        10/17       ACH DEPOSIT EXAMPLE CO PAYROLL                      1,000.00      3,087.55
+        10/28       SHARE DRAFT 1043                     500.00                       2,587.55
+        10/31       Ending Balance                                                    2,587.55

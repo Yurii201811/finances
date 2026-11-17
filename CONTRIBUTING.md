@@ -105,6 +105,10 @@ so describe the habit in a comment (the existing ones read like "Amex wraps a
 long merchant name onto the line above the date") and add a fixture that shows
 it. The whole suite has to pass, including every other bank's fixture.
 
+A layout that is not about one bank (a credit union's Debit/Credit columns, a
+UK "Money in / Money out" table) goes in `tests/fixtures/shapes/` with
+`# bank: Unknown`: those are the statements a newcomer's first try depends on.
+
 ## Other good first contributions
 
 - **Categories.** `finances/categorizer.py` holds the merchant rules. A rule
