@@ -272,7 +272,7 @@ export function UploadDropzone({
       {zone}
 
       {results.length > 0 && (
-        <div className="rounded-[var(--radius-card)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+        <div className="card">
           <div className="flex items-center justify-between gap-3 border-b border-[var(--color-hairline)] px-4 py-2.5">
             <h3 className="text-xs font-medium">
               {results.length} file{results.length === 1 ? "" : "s"} processed

@@ -27,7 +27,6 @@ import {
   defaultFormat,
   focus,
   muted,
-  ring,
   useDismissOutside,
   useElementWidth,
 } from "./lib/chart-primitives";
@@ -165,14 +164,13 @@ export function StatCard({
       onPointerLeave={(e) => e.pointerType === "mouse" && setActive(null)}
       onKeyDown={onKey}
       onBlur={() => setActive(null)}
-      className={`group relative min-w-0 select-none overflow-hidden rounded-[var(--radius-card)] bg-[var(--color-surface)] pt-4 text-[var(--color-ink-secondary)] transition-[box-shadow] duration-200 ${ring} ${focus} [@media(hover:hover)]:hover:ring-black/15 dark:[@media(hover:hover)]:hover:ring-white/15 ${className}`}
-      style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 18px 36px -28px rgba(0,0,0,0.2)" }}
+      className={`card group relative min-w-0 select-none overflow-hidden pt-5 text-[var(--color-ink-secondary)] ${focus} ${className}`}
     >
-      <div className="flex items-start justify-between gap-3 px-4">
-        <p className={`truncate text-[12.5px] ${muted}`}>{label}</p>
+      <div className="flex items-start justify-between gap-3 px-5">
+        <p className={`truncate text-sm font-medium ${muted}`}>{label}</p>
         <span
           className={cx(
-            "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium tabular-nums",
+            "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold tabular-nums",
             good === null && "bg-black/[0.05] text-[var(--color-ink-muted)] dark:bg-white/[0.06]",
             good === true && "bg-[var(--color-good)]/10 text-[var(--color-success-text)]",
             good === false && "bg-[var(--color-critical)]/10 text-[var(--color-critical)]",
@@ -187,10 +185,10 @@ export function StatCard({
         </span>
       </div>
 
-      <p className="mt-1.5 px-4 text-[28px] font-semibold leading-none tracking-[-0.035em] tabular-nums text-[var(--color-ink)] sm:text-[30px]">
+      <p className="mt-3 px-5 text-[2.25rem] font-light leading-none tracking-[-0.02em] tabular-nums text-[var(--color-ink)] sm:text-[2.5rem]">
         <motion.span>{text}</motion.span>
       </p>
-      <p className={`mt-1.5 truncate px-4 text-[12px] ${muted}`}>{sub}</p>
+      <p className={`mt-2 truncate px-5 text-[13px] ${muted}`}>{sub}</p>
 
       <div ref={boxRef} className="mt-3" style={{ height: H }}>
         {n > 1 && (

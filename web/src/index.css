@@ -1,15 +1,52 @@
 @import "tailwindcss";
 
 /*
-  Design tokens.
+  Design tokens: "green glass".
 
-  The chart colours are the validated data-viz palette, not free choices: the
-  categorical slots were checked for colour-vision separation and contrast
-  against these exact surfaces before being written down. Slots are assigned in
-  fixed order and never cycled. Status colours are reserved for state
-  (reconciled / mismatched / unchecked) and never reused as a series colour, so
-  a chart can never accidentally imply that "unverified" is just another series.
+  The look follows fix-your-finances (github.com/51bodila/fix-your-finances,
+  MIT): a misty page, one big rounded frame, white cards with soft shadows and
+  no borders, one deep emerald accent, dark rounded icon tiles, and big light
+  soft-serif figures. Its palette is used as published there.
+
+  Slots are assigned in fixed order and never cycled. Status colours are
+  reserved for state (reconciled / mismatched / unchecked) and never used as a
+  series colour, so a chart can never imply that "unverified" is just another
+  series.
 */
+
+/*
+  The one font: Fraunces (SIL OFL, see public/fonts/OFL.txt) with its SOFT axis
+  at 100, served from this app. Still no CDN and no request leaves the machine.
+  Digits are one width in every cut, so money columns stay steady.
+*/
+@font-face {
+  font-family: "Fraunces Soft";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300;
+  src: url("/fonts/fraunces-soft-300.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces Soft";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("/fonts/fraunces-soft-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces Soft";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("/fonts/fraunces-soft-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Fraunces Soft";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("/fonts/fraunces-soft-600.woff2") format("woff2");
+}
 
 /*
   `dark:` follows the same two switches as the tokens below: the in-app toggle
@@ -29,33 +66,58 @@
 }
 
 @theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Fraunces Soft", ui-serif, Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
 
-  --color-plane: #f9f9f7;
-  --color-surface: #fcfcfb;
+  /* The smallest text is 13px: a serif at 12 is too fine to read in a table. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+
+  /* Softer corners everywhere; cards and the frame have their own. */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  /* surfaces */
+  --color-page: #e4e8ea;      /* behind the frame */
+  --color-frame: #f6f7f7;     /* the big rounded frame */
+  --color-plane: #f0f2f1;     /* inset: inputs, hover, code, tracks */
+  --color-surface: #ffffff;   /* cards */
   --color-raised: #ffffff;
-  --color-ink: #0b0b0b;
-  --color-ink-secondary: #52514e;
-  --color-ink-muted: #898781;
-  --color-hairline: #e1e0d9;
-  --color-baseline: #c3c2b7;
+
+  /* text */
+  --color-ink: #111c17;
+  --color-ink-secondary: #3b4641;
+  --color-ink-muted: #5b6560;
+  --color-hairline: #e5e9e7;
+  --color-baseline: #c5cdc8;
+
+  /* the one accent */
+  --color-accent: #0a7a55;
+  --color-accent-press: #08684a;
+  --color-accent-deep: #0a6e4d;   /* the hero field */
+  --color-accent-soft: #e2f2ea;
+  --color-accent-text: #0a7a55;   /* accent as text on a card */
+  --color-on-accent: #ffffff;
+  --color-tile: #1c2420;          /* dark icon tiles */
 
   /* categorical series, fixed order, never cycled */
-  --color-series-1: #2a78d6;
-  --color-series-2: #eb6834;
-  --color-series-3: #1baf7a;
-  --color-series-4: #eda100;
-  --color-series-5: #e87ba4;
+  --color-series-1: #0a7a55;
+  --color-series-2: #ec6b2d;
+  --color-series-3: #2a78d6;
+  --color-series-4: #8a5fe0;
+  --color-series-5: #c43d7e;
 
   /* status — reserved, never a series */
-  --color-good: #0ca30c;
+  --color-good: #19a463;
   --color-warning: #fab219;
-  --color-serious: #ec835a;
-  --color-critical: #d03b3b;
-  --color-success-text: #006300;
+  --color-serious: #ec6b2d;
+  --color-critical: #d92d3a;
+  --color-success-text: #0a7d46;
 
-  --radius-card: 0.75rem;
+  --radius-card: 1.5rem;
+  --radius-frame: 2rem;
 }
 
 /*
@@ -66,44 +128,94 @@
 @layer base {
   :root {
     color-scheme: light;
+
+    --glass-bg: rgba(248, 250, 249, 0.9);
+    --glass-rim: rgba(255, 255, 255, 0.95);
+    --glass-edge: rgba(255, 255, 255, 0.55);
+    --shadow-card: 0 1px 2px rgba(17, 28, 23, 0.04), 0 8px 24px -10px rgba(17, 28, 23, 0.1);
+    --shadow-pill: 0 1px 2px rgba(17, 28, 23, 0.05), 0 4px 12px -6px rgba(17, 28, 23, 0.12);
+    --shadow-float: 0 24px 60px -18px rgba(17, 40, 30, 0.32), 0 4px 12px -4px rgba(17, 40, 30, 0.12);
+    /* Soft green light behind the frame, drawn in CSS: no image to ship. */
+    --mist:
+      radial-gradient(60rem 40rem at 0% 0%, rgba(10, 122, 85, 0.2), transparent 60%),
+      radial-gradient(50rem 36rem at 100% 100%, rgba(10, 122, 85, 0.16), transparent 60%),
+      radial-gradient(40rem 30rem at 90% 0%, rgba(42, 120, 214, 0.06), transparent 60%);
+
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   }
 
   @media (prefers-color-scheme: dark) {
     :root:where(:not([data-theme="light"])) {
       color-scheme: dark;
-      --color-plane: #0d0d0d;
-      --color-surface: #1a1a19;
-      --color-raised: #232322;
-      --color-ink: #ffffff;
-      --color-ink-secondary: #c3c2b7;
-      --color-ink-muted: #898781;
-      --color-hairline: #2c2c2a;
-      --color-baseline: #383835;
-      --color-series-1: #3987e5;
-      --color-series-2: #d95926;
-      --color-series-3: #199e70;
-      --color-series-4: #c98500;
-      --color-series-5: #d55181;
-      --color-success-text: #0ca30c;
+      --color-page: #070908;
+      --color-frame: #0e1210;
+      --color-plane: #1f2522;
+      --color-surface: #161b19;
+      --color-raised: #1b2220;
+      --color-ink: #f1f5f3;
+      --color-ink-secondary: #c6cfca;
+      --color-ink-muted: #9aa59f;
+      --color-hairline: #29302c;
+      --color-baseline: #3a433e;
+      --color-accent: #13845c;
+      --color-accent-press: #0f744f;
+      --color-accent-deep: #0e6447;
+      --color-accent-soft: #15362a;
+      --color-accent-text: #5ad19c;
+      --color-tile: #2a322e;
+      --color-series-1: #1aa57a;
+      --color-series-2: #ff8a52;
+      --color-series-3: #338ced;
+      --color-series-4: #9887ef;
+      --color-series-5: #e24d8b;
+      --color-good: #3fbf86;
+      --color-serious: #ff8a52;
+      --color-critical: #ff6b73;
+      --color-success-text: #5ad19c;
+      --glass-bg: rgba(26, 33, 30, 0.92);
+      --glass-rim: rgba(255, 255, 255, 0.16);
+      --glass-edge: rgba(255, 255, 255, 0.08);
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -10px rgba(0, 0, 0, 0.5);
+      --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-float: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+      --mist: none;
     }
   }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-plane: #0d0d0d;
-    --color-surface: #1a1a19;
-    --color-raised: #232322;
-    --color-ink: #ffffff;
-    --color-ink-secondary: #c3c2b7;
-    --color-ink-muted: #898781;
-    --color-hairline: #2c2c2a;
-    --color-baseline: #383835;
-    --color-series-1: #3987e5;
-    --color-series-2: #d95926;
-    --color-series-3: #199e70;
-    --color-series-4: #c98500;
-    --color-series-5: #d55181;
-    --color-success-text: #0ca30c;
+    --color-page: #070908;
+    --color-frame: #0e1210;
+    --color-plane: #1f2522;
+    --color-surface: #161b19;
+    --color-raised: #1b2220;
+    --color-ink: #f1f5f3;
+    --color-ink-secondary: #c6cfca;
+    --color-ink-muted: #9aa59f;
+    --color-hairline: #29302c;
+    --color-baseline: #3a433e;
+    --color-accent: #13845c;
+    --color-accent-press: #0f744f;
+    --color-accent-deep: #0e6447;
+    --color-accent-soft: #15362a;
+    --color-accent-text: #5ad19c;
+    --color-tile: #2a322e;
+    --color-series-1: #1aa57a;
+    --color-series-2: #ff8a52;
+    --color-series-3: #338ced;
+    --color-series-4: #9887ef;
+    --color-series-5: #e24d8b;
+    --color-good: #3fbf86;
+    --color-serious: #ff8a52;
+    --color-critical: #ff6b73;
+    --color-success-text: #5ad19c;
+    --glass-bg: rgba(26, 33, 30, 0.92);
+    --glass-rim: rgba(255, 255, 255, 0.16);
+    --glass-edge: rgba(255, 255, 255, 0.08);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -10px rgba(0, 0, 0, 0.5);
+    --shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-float: 0 24px 60px -18px rgba(0, 0, 0, 0.7), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+    --mist: none;
   }
 
   * {
@@ -111,44 +223,133 @@
   }
 
   html {
-    background-color: var(--color-plane);
+    background-color: var(--color-page);
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background-color: var(--color-plane);
+    background: var(--mist) fixed, var(--color-page);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-optical-sizing: auto;
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+
   ::selection {
-    background-color: color-mix(in oklab, var(--color-series-1) 22%, transparent);
+    background-color: var(--color-accent-soft);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-series-1);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-    border-radius: 4px;
+    border-radius: 6px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer utilities {
   /* Money in a column has to line up; money in prose should not. */
   .tnum {
-    font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums lining-nums;
   }
 
+  /* A white panel with a soft shadow. No border: depth does the separating. */
   .card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-hairline);
     border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* The one solid accent field on a screen. */
+  .card-accent {
+    background-color: var(--color-accent-deep);
+    color: var(--color-on-accent);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* The biggest words and figures: light, tight, large. */
+  .t-display {
+    font-weight: 300;
+    letter-spacing: -0.025em;
+    line-height: 1.05;
+  }
+
+  /* A dark rounded-square icon tile; put one outline icon inside. */
+  .tile {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.75rem;
+    background: var(--color-tile);
+    color: #fff;
+  }
+
+  /* A frosted layer, only for things that float over content. */
+  .glass {
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: blur(22px) saturate(185%);
+    backdrop-filter: blur(22px) saturate(185%);
+    box-shadow:
+      inset 0 1px 0 0 var(--glass-rim),
+      inset 0 0 0 1px var(--glass-edge),
+      var(--shadow-float);
+  }
+
+  /* The frosted strip on the accent field. */
+  .glass-clear {
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.35),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass {
+      background: var(--color-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   /* Wide content scrolls inside its own box; the page never scrolls sideways. */
   .scroll-x {
     overflow-x: auto;
     overscroll-behavior-x: contain;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 

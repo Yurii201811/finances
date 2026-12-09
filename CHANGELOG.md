@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- An iOS app in `ios/`, written in Swift and SwiftUI: scan the code under the
+  dashboard's phone button and see the Overview, transactions, subscriptions
+  and the What if calculators, read-only, from the computer that runs
+  finances. The key is kept in the Keychain.
+- `finances web --phone` (or `FINANCES_PHONE=1`): open the read-only phone view
+  at start and print its link, for a Raspberry Pi or a Mac mini with no screen.
+- The phone view can be added to a phone's home screen, where it opens
+  full-screen from its own icon (a web app manifest, icons, and a hint on the
+  phone that says how).
+- What if: four calculators filled in from your statements (if nothing
+  changes, emergency fund, card payoff, fee shock).
+- The Overview opens on one figure, what is left over each month, with net
+  worth, the latest month and the verified count under it.
+
+### Changed
+- A new look for the dashboard, after
+  [fix-your-finances](https://github.com/51bodila/fix-your-finances): a rounded
+  frame on a misty page, white cards with soft shadows, one emerald accent, an
+  icon rail (a floating bar on a phone), and large light figures in Fraunces,
+  served from the app itself.
+- The phone view's key is kept with the store and the view comes back after a
+  restart, so an app or a home-screen icon keeps working. Before, the key
+  lived in memory and stopping the dashboard ended access. Turning the view
+  off still ends every phone's access, and now forgets the key. The phone's
+  cookie lasts a year instead of a day.
+- The phone view also answers to this computer's `.local` name, which survives
+  a change of address.
+
 ## [0.6.0] - 2026-11-11
 
 ### Added

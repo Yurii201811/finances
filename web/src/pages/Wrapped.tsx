@@ -122,7 +122,7 @@ function WrappedView({ w }: { w: WrappedData }) {
   return (
     <div className="space-y-4">
       {/* ---------------------------------------------------------- hero */}
-      <section className="relative overflow-hidden rounded-[var(--radius-card)] border border-[var(--color-hairline)] bg-[var(--color-raised)] p-6 sm:p-8">
+      <section className="relative overflow-hidden card p-6 sm:p-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full opacity-25 blur-3xl"
@@ -205,7 +205,7 @@ function WrappedView({ w }: { w: WrappedData }) {
             data={w.byDay.map((d) => ({ date: d.date, value: d.total }))}
             endDate={`${w.year}-12-31`}
             weeks={53}
-            color="#eb6834"
+            color="var(--color-series-2)"
             unit="spent"
             format={(n) => money(n)}
             caption={`${money(w.total ?? 0)} spent in ${w.year}`}

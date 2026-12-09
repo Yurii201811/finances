@@ -22,7 +22,13 @@ import { motion, useSpring } from "framer-motion";
 /* -------------------------------------------------------------------------- */
 
 // This app's validated series palette (web/src/index.css), in its fixed order.
-export const CHART_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"];
+export const CHART_COLORS = [
+  "var(--color-series-1)",
+  "var(--color-series-2)",
+  "var(--color-series-3)",
+  "var(--color-series-4)",
+  "var(--color-series-5)",
+];
 
 export const EASE_OUT = [0.23, 1, 0.32, 1] as const;
 export const SPRING = { type: "spring", duration: 0.5, bounce: 0 } as const;
@@ -149,12 +155,11 @@ export function ChartCard({
 }) {
   return (
     <section
-      className={`min-w-0 rounded-[20px] bg-white p-4 text-[var(--color-ink-secondary)] dark:bg-[#0b0b0c]  sm:p-5 ${ring} ${className}`}
-      style={{ boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 24px 48px -32px rgba(0,0,0,0.18)" }}
+      className={`min-w-0 card p-5 text-[var(--color-ink-secondary)] sm:p-6 ${className}`}
     >
       <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-[14px] font-medium tracking-[-0.01em] text-[var(--color-ink)]">{title}</h3>
+          <h3 className="text-[1.0625rem] font-semibold tracking-[-0.01em] text-[var(--color-ink)]">{title}</h3>
           {description && <p className={`mt-0.5 text-[12.5px] ${muted}`}>{description}</p>}
         </div>
         {actions}

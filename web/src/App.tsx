@@ -12,6 +12,7 @@ import { Plan } from "@/pages/Plan"
 import { Statements } from "@/pages/Statements"
 import { Subscriptions } from "@/pages/Subscriptions"
 import { Transactions } from "@/pages/Transactions"
+import { WhatIf } from "@/pages/WhatIf"
 import { Wrapped } from "@/pages/Wrapped"
 
 export default function App() {
@@ -28,7 +29,7 @@ export default function App() {
   if (error && !summary) {
     return (
       <div className="grid min-h-screen place-items-center p-6">
-        <div className="w-full max-w-lg rounded-[var(--radius-card)] border border-[var(--color-hairline)] bg-[var(--color-surface)]">
+        <div className="card w-full max-w-lg overflow-hidden">
           <ErrorState error={error} onRetry={refetch} />
           <div className="border-t border-[var(--color-hairline)] px-6 py-4">
             <p className="text-xs leading-relaxed text-[var(--color-ink-secondary)]">
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="insights" element={<Insights />} />
         <Route path="ask" element={<Ask />} />
         <Route path="plan" element={<Plan />} />
+        <Route path="what-if" element={<WhatIf summary={summary} />} />
         <Route path="wrapped" element={<Wrapped />} />
         <Route
           path="*"

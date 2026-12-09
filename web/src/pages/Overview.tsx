@@ -7,8 +7,15 @@ import {
   CircleHelp,
   CircleSlash,
   FileUp,
+  HandCoins,
+  House,
+  Landmark,
   Loader2,
+  PiggyBank,
   Repeat,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   TrendingDown,
   TrendingUp,
 } from "lucide-react"
@@ -24,7 +31,7 @@ import { ReadyReminder } from "@/components/StatementSources"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import { Progress, Separator, Skeleton } from "@/components/ui/misc"
+import { Hint, Progress, Separator, Skeleton } from "@/components/ui/misc"
 import { EmptyState, ErrorState, LoadingRows } from "@/components/ui/state"
 import { useApi } from "@/hooks/useApi"
 import { api } from "@/lib/api"
@@ -39,7 +46,15 @@ import {
   signedMoney,
   signedPercent,
 } from "@/lib/format"
-import type { Coverage, MonthRow, PaymentDue, Payments, Recurring, Summary } from "@/lib/types"
+import type {
+  Coverage,
+  MonthRow,
+  NetWorth as NetWorthData,
+  PaymentDue,
+  Payments,
+  Recurring,
+  Summary,
+} from "@/lib/types"
 
 /**
  * The landing screen.
@@ -95,8 +110,18 @@ export function Overview({
   const completeMonths = summary.completeMonths.length
 
   return (
-    <div className="space-y-6">
-      <TrustPanel coverage={summary.coverage} />
+    <div className="space-y-4">
+      {/* The verdict still leads: it shares the first row with the answer. */}
+      <div className="grid gap-4 xl:grid-cols-12">
+        <Hero
+          className="xl:col-span-5"
+          summary={summary}
+          completeMonths={completeMonths}
+          networth={networth.data ?? null}
+          months={months.data?.months ?? []}
+        />
+        <TrustPanel className="xl:col-span-7" coverage={summary.coverage} />
+      </div>
 
       {sources.data && <ReadyReminder data={sources.data} />}
 
@@ -112,8 +137,9 @@ export function Overview({
         <h2 id="headline-stats" className="sr-only">
           Headline figures
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Stat
+            icon={ShoppingBag}
             label="Average month"
             value={money(summary.monthlyAverage)}
             emphasis
@@ -126,6 +152,7 @@ export function Overview({
           />
 
           <Stat
+            icon={HandCoins}
             label="Income a month"
             value={
               summary.incomeAverage === null ? (
@@ -144,9 +171,8 @@ export function Overview({
             hint="Deposits that repeat at a steady interval and a steady size. Card payments and internal transfers are not counted as income."
           />
 
-          <SurplusStat summary={summary} completeMonths={completeMonths} />
-
           <Stat
+            icon={House}
             label="Essential spending"
             value={money(summary.essentialMonthly)}
             sub={`${percent(share(summary.essentialMonthly, summary.monthlyAverage), 0)} of the average month.`}
@@ -154,6 +180,7 @@ export function Overview({
           />
 
           <Stat
+            icon={Repeat}
             label="Committed a month"
             value={money(summary.committedMonthly)}
             sub={`${summary.subscriptionCount} charge${summary.subscriptionCount === 1 ? "" : "s"} that repeat on a schedule.`}
@@ -183,7 +210,7 @@ export function Overview({
         )}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <section aria-label="Spending by category">
           {categories.loading && !categories.data ? (
             <Card>
@@ -237,7 +264,7 @@ export function Overview({
  * statement at all is neither, and it is the one that silently corrupts every
  * average further down the page.
  */
-function TrustPanel({ coverage }: { coverage: Coverage }) {
+function TrustPanel({ coverage, className }: { coverage: Coverage; className?: string }) {
   const { statements, reconciled, mismatched, unchecked, pct, gaps, mismatches, trusted } =
     coverage
 
@@ -259,18 +286,22 @@ function TrustPanel({ coverage }: { coverage: Coverage }) {
     : `${reconciled} of ${statements} statements reconcile against their own printed totals.`
 
   return (
-    <Card className="overflow-hidden" role="region" aria-label="Reconciliation status">
-      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 gap-3">
-          <Icon
-            className="mt-0.5 size-5 shrink-0"
-            style={{ color: tone }}
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <div className="min-w-0 space-y-1">
-            <h2 className="text-sm font-semibold tracking-tight">{headline}</h2>
-            <p className="max-w-prose text-xs leading-relaxed text-[var(--color-ink-secondary)]">
+    <Card
+      className={cn("flex flex-col overflow-hidden", className)}
+      role="region"
+      aria-label="Reconciliation status"
+    >
+      <div className="flex flex-col gap-6 p-6">
+        <div className="flex min-w-0 gap-3.5">
+          <span
+            className="grid size-10 shrink-0 place-items-center rounded-xl"
+            style={{ background: `color-mix(in oklab, ${tone} 14%, transparent)` }}
+          >
+            <Icon className="size-5" style={{ color: tone }} strokeWidth={1.75} aria-hidden />
+          </span>
+          <div className="min-w-0 space-y-1.5">
+            <h2 className="text-[1.375rem] leading-tight tracking-[-0.015em]">{headline}</h2>
+            <p className="max-w-prose text-sm leading-relaxed text-[var(--color-ink-secondary)]">
               {trusted
                 ? "Every figure below traces to a statement line. Nothing here is estimated, inferred or filled in."
                 : "Figures below are computed from what was extracted. Where a statement could not be squared against its own totals, treat the numbers it contributes as unconfirmed."}
@@ -278,7 +309,7 @@ function TrustPanel({ coverage }: { coverage: Coverage }) {
           </div>
         </div>
 
-        <dl className="flex shrink-0 gap-5 sm:justify-end">
+        <dl className="grid grid-cols-3 gap-3">
           <Tally label="Reconciled" value={reconciled} />
           <Tally label="Mismatched" value={mismatched} />
           <Tally label="Unchecked" value={unchecked} />
@@ -286,7 +317,7 @@ function TrustPanel({ coverage }: { coverage: Coverage }) {
       </div>
 
       {!trusted && (
-        <div className="px-5 pb-4">
+        <div className="px-6 pb-5">
           <Progress
             value={pct}
             aria-label={`${percent(pct, 0)} of statements reconciled`}
@@ -387,7 +418,7 @@ function TrustPanel({ coverage }: { coverage: Coverage }) {
         </>
       )}
 
-      <CardFooter className="justify-between gap-3">
+      <CardFooter className="mt-auto justify-between gap-3">
         <p className="text-xs text-[var(--color-ink-muted)]">
           {trusted
             ? "Checked against each statement's own printed totals, on this machine."
@@ -406,9 +437,9 @@ function TrustPanel({ coverage }: { coverage: Coverage }) {
 
 function Tally({ label, value }: { label: string; value: number }) {
   return (
-    <div>
-      <dt className="text-xs whitespace-nowrap text-[var(--color-ink-muted)]">{label}</dt>
-      <dd className="tnum mt-0.5 text-lg font-semibold tracking-tight">{value}</dd>
+    <div className="rounded-2xl bg-[var(--color-plane)] px-4 py-3">
+      <dt className="text-xs font-medium whitespace-nowrap text-[var(--color-ink-muted)]">{label}</dt>
+      <dd className="tnum mt-1 text-[1.75rem] leading-none font-light tracking-[-0.02em]">{value}</dd>
     </div>
   )
 }
@@ -459,53 +490,128 @@ function Finding({
  * tiles do not: it can be unknowable. Showing $0 when no income was found would
  * be a claim the data does not support.
  */
-function SurplusStat({
+/* ------------------------------------------------------------------ hero */
+
+/**
+ * The answer, on the one accent field of the screen: what is left over in a
+ * typical month. Under it, three figures a reader checks next: what they are
+ * worth, what the latest full month kept, and how much of this is verified.
+ *
+ * With no income identified there is nothing to subtract from, so the card
+ * says so and leads with the average month instead of inventing a surplus.
+ */
+function Hero({
   summary,
   completeMonths,
+  networth,
+  months,
+  className,
 }: {
   summary: Summary
   completeMonths: number
+  networth: NetWorthData | null
+  months: MonthRow[]
+  className?: string
 }) {
-  const { surplus } = summary
+  const { surplus, coverage } = summary
+  const short = surplus !== null && surplus < 0
+  const done = months.filter((m) => m.complete)
+  const last = done[done.length - 1]
 
-  if (surplus === null) {
-    return (
-      <Stat
-        label="Left over each month"
-        value={
-          <span className="text-xl text-[var(--color-ink-secondary)]">Income unknown</span>
-        }
-        sub="Nothing in these statements was identified as income, so there is nothing to subtract spending from."
-        hint="Income a month minus spending a month. Card statements often show no pay at all — a deposit only appears if the account it lands in was included."
-      />
-    )
-  }
+  const label =
+    surplus === null ? "Spent in an average month" : short ? "Short each month" : "Left over each month"
+  const figure = surplus === null ? money(summary.monthlyAverage) : signedMoney(surplus)
+  const sub =
+    surplus === null
+      ? "Nothing in these statements was identified as income, so there is nothing to subtract spending from."
+      : short
+        ? `${money(Math.abs(surplus))} a month over ${completeMonths || summary.monthsCovered} months, drawn from savings, credit, or income these statements do not show.`
+        : `Held back after ${money(summary.monthlyAverage)} of spending in a typical month.`
 
-  const short = surplus < 0
   return (
-    <Stat
-      label={short ? "Short each month" : "Left over each month"}
-      value={signedMoney(surplus)}
-      emphasis={short}
-      sub={
-        short ? (
-          <>
-            <Badge variant="serious">
-              <TrendingDown aria-hidden />
-              Spending exceeds income
-            </Badge>{" "}
-            <span className="align-middle">
-              {money(Math.abs(surplus))} a month over{" "}
-              {completeMonths || summary.monthsCovered} months, drawn from savings,
-              credit, or income these statements do not show.
-            </span>
-          </>
-        ) : (
-          `Held back after ${money(summary.monthlyAverage)} of spending in a typical month.`
-        )
-      }
-      hint="Identified income a month minus spending a month, averaged over the complete months only. It is a measured figure, not a budget."
-    />
+    <section
+      aria-label={label}
+      className={cn("card-accent relative isolate flex flex-col overflow-hidden p-6", className)}
+    >
+      {/* Two soft lights, so the field is not flat. Decoration only. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{
+          background:
+            "radial-gradient(28rem 18rem at 100% 0%, rgba(255,255,255,0.16), transparent 62%), radial-gradient(24rem 16rem at 0% 100%, rgba(0,0,0,0.2), transparent 65%)",
+        }}
+      />
+
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
+        {label}
+        <Hint label="Identified income a month minus spending a month, averaged over the complete months only. It is a measured figure, not a budget.">
+          <button
+            type="button"
+            aria-label={`About ${label}`}
+            className="grid size-4 place-items-center rounded-full bg-white/20 text-[10px] leading-none"
+          >
+            ?
+          </button>
+        </Hint>
+      </div>
+
+      <p className="tnum t-display mt-5 text-[clamp(3.5rem,2.2rem+3.4vw,5.5rem)] leading-[0.95] tracking-[-0.045em]">
+        {figure}
+      </p>
+
+      {short && (
+        <p className="mt-4">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-[#b8501f]">
+            <TrendingDown className="size-3" aria-hidden />
+            Spending exceeds income
+          </span>
+        </p>
+      )}
+      <p className="mt-3 max-w-[38ch] text-sm leading-relaxed text-white/85">{sub}</p>
+
+      <div aria-hidden className="min-h-6 flex-1" />
+      <dl className="glass-clear grid grid-cols-3 gap-2 rounded-[1.25rem] p-4 pt-3.5 [&>div]:min-w-0">
+        <HeroFact
+          icon={Landmark}
+          label="Net worth"
+          value={networth?.latest ? money(networth.latest.net) : "—"}
+        />
+        <HeroFact
+          icon={PiggyBank}
+          label={last ? `Kept in ${monthName(last.month).split(" ")[0]}` : "Kept"}
+          value={last ? signedMoney(last.net) : "—"}
+        />
+        <HeroFact
+          icon={ShieldCheck}
+          label="Verified"
+          value={`${coverage.reconciled}/${coverage.statements}`}
+        />
+      </dl>
+    </section>
+  )
+}
+
+function HeroFact({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ElementType
+  label: string
+  value: string
+}) {
+  return (
+    <div className="flex flex-col items-start">
+      <span className="grid size-8 place-items-center rounded-full bg-white/90 text-[var(--color-accent-deep)]">
+        <Icon className="size-4" strokeWidth={1.75} aria-hidden />
+      </span>
+      <dt className="order-last mt-1 max-w-full truncate text-xs text-white/85">{label}</dt>
+      <dd className="tnum mt-2.5 max-w-full truncate text-xl leading-none font-semibold tracking-[-0.01em]">
+        {value}
+      </dd>
+    </div>
   )
 }
 
@@ -670,9 +776,9 @@ function RecurringPanel({
 /** First load. Deliberately the same shape as the real page, and never a zero. */
 function OverviewSkeleton() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Card>
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <Skeleton className="h-4 w-72 max-w-full" />
             <Skeleton className="h-3 w-96 max-w-full" />
@@ -685,8 +791,8 @@ function OverviewSkeleton() {
         </div>
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {["Average month", "Income a month", "Left over each month", "Essential spending", "Committed a month"].map(
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {["Average month", "Income a month", "Essential spending", "Committed a month"].map(
           (label) => (
             <Stat key={label} label={label} value="" loading />
           ),
@@ -697,7 +803,7 @@ function OverviewSkeleton() {
         <LoadingRows rows={4} />
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-2">
         <Card>
           <LoadingRows rows={6} />
         </Card>
@@ -731,7 +837,7 @@ function LatestMonth({ months }: { months: MonthRow[] }) {
   const fmt = (n: number) => money(n)
   return (
     <section aria-labelledby="latest-month" className="space-y-3">
-      <h2 id="latest-month" className="text-sm font-semibold tracking-tight">
+      <h2 id="latest-month" className="pt-2 text-[1.375rem] leading-tight tracking-[-0.015em]">
         {monthName(last.month)}, the latest full month
       </h2>
       <StatGrid>
@@ -744,7 +850,7 @@ function LatestMonth({ months }: { months: MonthRow[] }) {
           goodWhen="down"
           period={vs}
           format={fmt}
-          color="#eb6834"
+          color="var(--color-series-2)"
         />
         <StatCard
           label="Came in"
@@ -754,7 +860,7 @@ function LatestMonth({ months }: { months: MonthRow[] }) {
           trendLabels={labels}
           period={vs}
           format={fmt}
-          color="#2a78d6"
+          color="var(--color-series-3)"
         />
         <StatCard
           label="Kept"
@@ -764,7 +870,7 @@ function LatestMonth({ months }: { months: MonthRow[] }) {
           trendLabels={labels}
           period={vs}
           format={fmt}
-          color="#1baf7a"
+          color="var(--color-series-1)"
         />
       </StatGrid>
     </section>

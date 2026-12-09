@@ -20,6 +20,7 @@ export function Stat({
   loading,
   emphasis = false,
   className,
+  icon: Icon,
 }: {
   label: string
   value: React.ReactNode
@@ -28,22 +29,29 @@ export function Stat({
   loading?: boolean
   emphasis?: boolean
   className?: string
+  /** An outline icon for the dark tile beside the label. */
+  icon?: React.ElementType
 }) {
   return (
     <div
       className={cn(
-        "rounded-[var(--radius-card)] border border-[var(--color-hairline)] bg-[var(--color-surface)] p-4",
+        "card p-5",
         className,
       )}
     >
-      <div className="flex items-center gap-1.5">
-        <p className="text-xs text-[var(--color-ink-secondary)]">{label}</p>
+      <div className="flex items-center gap-2.5">
+        {Icon && (
+          <span className="tile" aria-hidden>
+            <Icon className="size-5" strokeWidth={1.6} />
+          </span>
+        )}
+        <p className="text-sm font-medium text-[var(--color-ink-muted)]">{label}</p>
         {hint && (
           <Hint label={hint}>
             <button
               type="button"
               aria-label={`About ${label}`}
-              className="grid size-3.5 place-items-center rounded-full border border-[var(--color-hairline)] text-[9px] leading-none text-[var(--color-ink-muted)]"
+              className="grid size-4 place-items-center rounded-full bg-[var(--color-plane)] text-[10px] leading-none text-[var(--color-ink-muted)]"
             >
               ?
             </button>
@@ -52,12 +60,12 @@ export function Stat({
       </div>
 
       {loading ? (
-        <Skeleton className="mt-2 h-7 w-24" />
+        <Skeleton className="mt-4 h-9 w-28" />
       ) : (
         <p
           className={cn(
-            "tnum mt-1 font-semibold tracking-tight",
-            emphasis ? "text-3xl" : "text-2xl",
+            "tnum mt-3 leading-none tracking-[-0.02em]",
+            emphasis ? "text-[2.5rem] font-light" : "text-[2.25rem] font-light",
           )}
         >
           {value}
@@ -65,7 +73,7 @@ export function Stat({
       )}
 
       {sub && !loading && (
-        <p className="mt-1 text-xs text-[var(--color-ink-muted)]">{sub}</p>
+        <p className="mt-2 text-xs text-[var(--color-ink-muted)]">{sub}</p>
       )}
     </div>
   )
