@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- A Capital One payment printed as `- $640.00` no longer keeps the minus in
+  the description. The row reads `CAPITAL ONE ONLINE PYMT` and the amount
+  stays `-640.00`.
+
 ## [0.6.0] - 2026-11-11
 
 ### Added
