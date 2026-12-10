@@ -39,7 +39,7 @@ Endpoints
     GET  /api/sources        statements that should be ready, and where to get them
     POST /api/watch          {"folder": "~/Downloads"} adds new statements found there (null stops)
     GET  /api/feed           the SimpleFIN live feed, and how it agreed with each statement
-    GET  /api/phone          the read-only phone view: {"on", "url"}
+    GET  /api/phone          the read-only phone view: {"on", "url", "nameUrl", "kept"}
     POST /api/phone          {"on": true} opens it on the home network, false closes it
     GET  /api/session        {"readOnly": true} when this is the phone view
     GET  /api/clients        with --clients: every client folder and which one is open
@@ -262,6 +262,24 @@ def _coverage_dict(cov) -> dict:
 # --------------------------------------------------------------------------
 # Endpoints
 # --------------------------------------------------------------------------
+
+def _why_not(path: str, log: str) -> str:
+    """What to tell someone whose file did not go in, and what to do next."""
+    if "no text layer" in log:
+        return ("This PDF is a scan with no text in it. Install OCR to read it "
+                "(macOS: brew install ocrmypdf), or download the statement again as a "
+                "text PDF.")
+    if "password" in log.lower():
+        return "This PDF is password protected. Run: finances parse FILE --password ..."
+    if not sources.looks_like_statement(path):
+        return ("This does not look like a bank statement or export: it has no "
+                "statement period, balance or account summary.")
+    if path.lower().endswith(".pdf"):
+        return ("This looks like a statement, but its layout could not be read. "
+                "finances report-bank FILE makes a copy of the layout with your "
+                "details scrambled, to report the bank on GitHub.")
+    return "Could not read this file."
+
 
 class Api:
     """Each method returns a plain dict; the handler does the JSON and HTTP."""
@@ -802,6 +820,7 @@ class Api:
         result: dict = {"ok": ok, "file": safe, "replaced": replaced,
                         "log": (proc.stdout or "") + (proc.stderr or "")}
         if not ok:
+            result["error"] = _why_not(dest, result["log"])
             # A file that will not parse should not sit in PDFs/ pretending it
             # was accepted; the next full run would silently pick it up again.
             if not replaced:
@@ -809,7 +828,6 @@ class Api:
                     os.remove(dest)
                 except OSError:
                     pass
-            result["error"] = "Could not parse this statement."
             return result
 
         def mine(source):
@@ -1061,7 +1079,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(length)) if 0 < length <= 1024 else {}
             port = self.server.server_address[1]
-            out = phone_start(port) if body.get("on") else phone_stop()
+            out = phone_start(port, _phone["store"]) if body.get("on") else phone_stop()
         except (ValueError, OSError) as e:
             return self._send_json({"error": str(e)}, 400)
         return self._send_json(out)
@@ -1190,38 +1208,51 @@ def ensure_built() -> bool:
 
 
 # --------------------------------------------------------------------------
-# The phone view: read-only, on the home network, behind a one-time link
+# The phone view: read-only, on the home network, behind a key
 # --------------------------------------------------------------------------
 #
 # The dashboard listens on localhost only. To look at it from a phone, a second
 # listener opens on this computer's address on the home network, serving the
 # same pages read-only. It answers only a browser holding the key from the link
 # (kept as a cookie after the first visit), only GET requests, and never the
-# Ask page. The key is made fresh each time and lives in memory, so turning it
-# off, or stopping the dashboard, ends every phone's access.
+# Ask page.
+#
+# The phone can add the page to its home screen, where it opens like an app.
+# For that to keep working on a computer that is always on (a Raspberry Pi, a
+# Mac mini), the key is kept in the store's settings and the view comes back
+# with the same key after a restart. Turning it off forgets the key, which
+# ends every phone's access; turning it on again makes a new one.
 
 PHONE_BLOCKED = ("/api/ask", "/api/phone", "/api/feed")
-_phone: dict = {"httpd": None, "url": "", "token": ""}
+# What a phone's home screen fetches without the cookie: the icons, nothing else.
+PHONE_PUBLIC = ("/favicon.svg", "/apple-touch-icon.png", "/icons/")
+PHONE_SETTING = "phone_view"
+PHONE_COOKIE_AGE = 365 * 86400
+_phone: dict = {"httpd": None, "url": "", "name_url": "", "token": "", "store": ""}
+
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 
 class PhoneHandler(Handler):
     read_only = True
     token = ""
-    host = ""                  # "192.168.1.20:8787", the only Host it answers to
+    hosts: tuple = ()          # ("192.168.1.20:8787", "pi.local:8787"): the only Hosts it answers to
 
     def _refuse_foreign(self) -> bool:
         host = (self.headers.get("Host") or "").lower()
         origin = self.headers.get("Origin")
-        if host != self.host or (origin and urllib.parse.urlparse(origin).netloc != self.host):
+        if host not in self.hosts or (origin and urllib.parse.urlparse(origin).netloc != host):
             self._send_json({"error": "not here"}, 403)
             return True
         parsed = urllib.parse.urlparse(self.path)
+        if self.command == "GET" and parsed.path.startswith(PHONE_PUBLIC):
+            return False
         key = urllib.parse.parse_qs(parsed.query).get("key", [""])[0]
         if key and secrets.compare_digest(key, self.token):
             # Trade the key in the link for a cookie, and drop it from the address bar.
             self.send_response(303)
             self.send_header("Set-Cookie", f"finances_phone={self.token}; Path=/; HttpOnly; "
-                                           "SameSite=Strict; Max-Age=86400")
+                                           f"SameSite=Strict; Max-Age={PHONE_COOKIE_AGE}")
             self.send_header("Location", parsed.path or "/")
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -1242,6 +1273,34 @@ class PhoneHandler(Handler):
             self._send_json({"error": "not available on this device"}, 403)
             return True
         return False
+
+    def do_GET(self):
+        if urllib.parse.urlparse(self.path).path == "/manifest.webmanifest":
+            if not self._refuse_foreign():
+                self._send_manifest()
+            return
+        super().do_GET()
+
+    def _send_manifest(self):
+        """The home-screen manifest, opening on a link that carries the key.
+
+        An app on the home screen keeps its own cookies, apart from the
+        browser it was added from, so it has to start from the key itself.
+        Only a browser that already holds the key is given this.
+        """
+        try:
+            with open(os.path.join(WEB_DIST, "manifest.webmanifest")) as fh:
+                manifest = json.load(fh)
+        except (OSError, ValueError):
+            return self._send_json({"error": "not found"}, 404)
+        manifest["start_url"] = f"/?key={self.token}"
+        body = json.dumps(manifest).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/manifest+json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
 
     def do_POST(self):
         if not self._refuse_foreign():
@@ -1266,37 +1325,86 @@ def lan_address() -> str:
     return ip if addr.is_private and not addr.is_loopback else ""
 
 
+def local_name() -> str:
+    """This computer's name on the home network ("pi.local"), or "" if unusable.
+
+    Macs and Raspberry Pi OS announce it; unlike the address, it stays the same
+    when the router hands out a new one.
+    """
+    import re
+    import socket
+    name = socket.gethostname().split(".")[0].lower()
+    return f"{name}.local" if re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", name) else ""
+
+
+def phone_saved(store: str) -> dict:
+    """The kept key for this store: {"token", "port"}, or {} when the view is off."""
+    if not store or not os.path.exists(store):
+        return {}
+    try:
+        with FinanceDB(store) as db:
+            saved = db.get_setting(PHONE_SETTING)
+    except Exception:                                    # noqa: BLE001
+        return {}
+    return saved if isinstance(saved, dict) and saved.get("token") else {}
+
+
+def _phone_keep(store: str, value: dict | None) -> bool:
+    if not store or not os.path.exists(store):
+        return False                 # no store yet: the key lives until the dashboard stops
+    try:
+        with FinanceDB(store) as db:
+            db.set_setting(PHONE_SETTING, value)
+    except Exception:                                    # noqa: BLE001
+        return False
+    return True
+
+
 def phone_status() -> dict:
-    return {"on": _phone["httpd"] is not None, "url": _phone["url"]}
+    return {"on": _phone["httpd"] is not None, "url": _phone["url"],
+            "nameUrl": _phone["name_url"],
+            "kept": bool(phone_saved(_phone["store"]))}
 
 
-def phone_start(port: int) -> dict:
+def phone_start(port: int, store: str = "") -> dict:
+    """Open the phone view, with the key kept in ``store`` if there is one."""
     if _phone["httpd"] is not None:
         return phone_status()
     ip = lan_address()
     if not ip:
         raise ValueError("this computer is not on a home network (no private address)")
-    token = secrets.token_urlsafe(18)
+    saved = phone_saved(store)
+    token = saved.get("token") or secrets.token_urlsafe(18)
+    name = local_name()
+    # The port it had last time first: a phone's home-screen icon points at it.
+    ports = dict.fromkeys([saved.get("port") or port, port, *range(port + 1, port + 6)])
     last_error = None
-    for p in (port, *range(port + 1, port + 6)):
-        cls = type("Phone", (PhoneHandler,), {"token": token, "host": f"{ip}:{p}"})
+    for p in ports:
+        hosts = tuple(f"{h}:{p}" for h in (ip, name) if h)
+        cls = type("Phone", (PhoneHandler,), {"token": token, "hosts": hosts})
         try:
             httpd = ThreadingHTTPServer((ip, p), cls)
-        except OSError as e:
+        except (OSError, OverflowError, TypeError) as e:
             last_error = e
             continue
         threading.Thread(target=httpd.serve_forever, daemon=True, name="phone").start()
-        _phone.update(httpd=httpd, token=token, url=f"http://{ip}:{p}/?key={token}")
+        _phone.update(httpd=httpd, token=token, store=store,
+                      url=f"http://{ip}:{p}/?key={token}",
+                      name_url=f"http://{name}:{p}/?key={token}" if name else "")
+        _phone_keep(store, {"token": token, "port": p})
         return phone_status()
     raise OSError(f"could not open a port for the phone view: {last_error}")
 
 
-def phone_stop() -> dict:
+def phone_stop(forget: bool = True) -> dict:
+    """Close the phone view. Forgetting the key ends every phone's access for good."""
     httpd = _phone["httpd"]
     if httpd is not None:
         httpd.shutdown()
         httpd.server_close()
-    _phone.update(httpd=None, url="", token="")
+    if forget:
+        _phone_keep(_phone["store"], None)
+    _phone.update(httpd=None, url="", name_url="", token="")
     return phone_status()
 
 
@@ -1320,7 +1428,7 @@ def _keep_feed_fresh(db: str):
 
 
 def serve(db: str, port: int, open_browser: bool, host: str = "127.0.0.1",
-          clients: str | None = None):
+          clients: str | None = None, phone: bool = False):
     Handler.api = Api(db)
     if clients:
         from finances import practice
@@ -1339,11 +1447,26 @@ def serve(db: str, port: int, open_browser: bool, host: str = "127.0.0.1",
     threading.Thread(target=_keep_feed_fresh, args=(db,), daemon=True).start()
     url = f"http://localhost:{port}"
 
+    # The phone view comes back by itself if it was left on, so an icon on a
+    # phone's home screen still works after this computer restarts.
+    _phone["store"] = os.path.abspath(db)
+    phone_note = ""
+    if phone or phone_saved(_phone["store"]):
+        try:
+            status = phone_start(port, _phone["store"])
+            # The link carries the key, so it is printed only when asked for.
+            phone_note = (status["url"] if phone
+                          else "on, read-only (the link is under the phone button)")
+        except (ValueError, OSError) as e:
+            phone_note = f"not started: {e}"
+
     built = os.path.isdir(WEB_DIST)
     print(f"finances api  {url}")
     print(f"  store       {db}"
           f"{'' if os.path.exists(db) else '  (missing — run: finances parse PDFs/, or finances demo)'}")
     print(f"  dashboard   {'serving ' + WEB_DIST if built else 'not built — run: cd web && npm ci && npm run build'}")
+    if phone_note:
+        print(f"  phone       {phone_note}")
     if host in ("127.0.0.1", "localhost", "::1"):
         print("  bound to localhost only. Ctrl-C to stop.\n")
     else:
@@ -1369,12 +1492,16 @@ def main():
     ap.add_argument("--clients", default=os.environ.get("FINANCES_CLIENTS"),
                     help="a folder of client folders (finances client); switch between "
                          "them in the dashboard")
+    ap.add_argument("--phone", action="store_true",
+                    default=os.environ.get("FINANCES_PHONE", "") not in ("", "0"),
+                    help="open the read-only phone view on the home network and print "
+                         "its link; it stays on across restarts until turned off")
     ap.add_argument("--no-build", action="store_true",
                     help="do not build the dashboard if web/dist is missing")
     args = ap.parse_args()
     if not args.no_build:
         ensure_built()
-    serve(args.db, args.port, args.open, args.host, args.clients)
+    serve(args.db, args.port, args.open, args.host, args.clients, args.phone)
 
 
 if __name__ == "__main__":

@@ -245,7 +245,38 @@ file checks out.
   the cent. Any shop works with a `date,store,item,amount` CSV.
 - **On your phone.** The phone button in the header opens a read-only view on
   your home Wi-Fi: scan the code, and a partner can look too. Nothing changes
-  from the phone, and turning it off ends access.
+  from the phone, and turning it off ends access. See
+  [On your phone, like an app](#on-your-phone-like-an-app).
+- **What if** — four calculators that start from your own statements instead of
+  blank boxes: where your savings are in five years if nothing changes, how
+  many months of essentials your cash covers, how long a card takes to pay off
+  at its printed rate, and what a yearly fee takes from an investment.
+
+### On your phone, like an app
+
+finances can run on a computer that is always on (a Mac mini, a MacBook, a
+Raspberry Pi) while you look at it from your phone:
+
+```bash
+finances web --phone      # opens the read-only phone view and prints its link
+```
+
+The phone view keeps its key with your store, so it comes back with the same
+link after a restart. Turning it off under the phone button forgets the key
+and signs out every phone. There are two ways to keep it on a phone:
+
+- **The iOS app** (`ios/`, Swift and SwiftUI). Open `ios/Finances.xcodeproj` in
+  Xcode, pick your phone and run. Scan the code under the phone button; the
+  key goes into the phone's Keychain. It shows the Overview, transactions with
+  search, subscriptions and the What if calculators, read-only, in the same
+  look as the dashboard. It talks only to your computer, over your home Wi-Fi.
+  The project file is generated from `ios/project.yml` with `xcodegen`.
+- **The home screen, no install.** Open the link in the phone's browser and
+  choose Add to Home Screen. It opens full-screen from its own icon.
+
+Both need the phone on the same network as the computer. If the router changes
+the computer's address, tick "Use this computer's name" under the phone button
+before scanning: the name stays the same.
 
 How often does the parser get your bank right? `finances accuracy` counts, per
 bank, how many statements reconciled on the first try. It contains only bank

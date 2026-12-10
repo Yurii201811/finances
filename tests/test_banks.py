@@ -22,6 +22,8 @@ import support
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "banks")
 LAYOUTS = sorted(glob.glob(os.path.join(FIXTURES, "*.txt")))
+# Layouts from banks with no file: what a newcomer's first statement looks like.
+SHAPES = sorted(glob.glob(os.path.join(os.path.dirname(FIXTURES), "shapes", "*.txt")))
 
 if support.has_pdfplumber():
     from finances import banks, layout, parse
@@ -171,6 +173,64 @@ class LayoutTest(support.TempDirMixin, unittest.TestCase):
             # Scrambled amounts no longer add up, which --check reports.
             self.assertEqual(layout.main(["--check", out]), 1)
             self.assertEqual(layout.main(["--check", os.path.join(FIXTURES, "amex.txt")]), 0)
+
+
+def shape(name: str) -> str:
+    with open(os.path.join(os.path.dirname(FIXTURES), "shapes", name), encoding="utf-8") as fh:
+        return fh.read()
+
+
+def signs(r) -> str:
+    return "".join("+" if t.amount > 0 else "-" for t in r["txns"])
+
+
+@unittest.skipUnless(support.has_pdfplumber(), "pdfplumber is not installed")
+class UnknownBankShapesTest(unittest.TestCase):
+    """Statements from banks the parser has no file for still have to read.
+
+    Each layout prints both a money-in and a money-out total, so reconciling
+    proves every line's sign, not only the count.
+    """
+
+    def test_every_shape_reconciles_on_both_totals(self):
+        self.assertGreaterEqual(len(SHAPES), 4)
+        for path in SHAPES:
+            with self.subTest(shape=os.path.basename(path)):
+                with open(path, encoding="utf-8") as fh:
+                    r = layout.check(fh.read(), path)
+                self.assertEqual(r["problems"], [])
+                st = r["statement"]
+                self.assertIsNotNone(st.purchases)
+                self.assertIsNotNone(st.payments)
+
+    def test_separate_money_in_and_out_columns_give_the_sign(self):
+        # Unsigned figures, mostly money out: the old balance vote called the
+        # whole statement "card style" and made the salary a charge.
+        r = layout.check(shape("uk-money-in-money-out.txt"))
+        self.assertEqual(signs(r), "+-+++")
+        st = r["statement"]
+        self.assertEqual((st.previous_balance, st.new_balance), (850.0, 2518.8))
+
+    def test_a_bank_printing_withdrawals_negative_is_read_its_way(self):
+        r = layout.check(shape("bank-negative-withdrawals.txt"))
+        self.assertEqual(signs(r), "-+++")
+        self.assertEqual(r["statement"].previous_balance, 1000.0)
+
+    def test_the_printed_convention_needs_both_totals_to_agree(self):
+        # Change the money-in total: flipping the signs would still match money
+        # out, but one total is not enough to re-read a whole statement.
+        text = shape("bank-negative-withdrawals.txt").replace(
+            "Deposits and other additions                             2,000.00",
+            "Deposits and other additions                             2,100.00")
+        r = layout.check(text)
+        self.assertEqual(signs(r), "----")
+        self.assertNotEqual(r["statement"].reconciled, 1)
+
+    def test_a_card_refund_printed_negative_stays_a_refund(self):
+        # Signs that already reconcile are never re-read.
+        r = layout.check(shape("card-credit-marked-cr.txt"))
+        self.assertEqual(signs(r), "-+++")
+        self.assertEqual(r["statement"].payments, -420.0)
 
 
 if __name__ == "__main__":

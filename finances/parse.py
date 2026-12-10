@@ -45,6 +45,7 @@ Usage
 
 import argparse
 import csv
+import dataclasses
 import os
 import re
 import sys
@@ -206,8 +207,16 @@ SUMMARY_LABELS = [(k, re.compile(r"\s*" + p, re.I)) for k, p in SUMMARY_LABELS]
 # A checking account prints a withdrawals breakdown instead of a purchases
 # total. Summed, it is the same quantity: everything that left the account.
 BANK_OUT = re.compile(r"\s*(?:atm & debit card withdrawals|electronic withdrawals"
-                      r"|other withdrawals|checks paid|fees)\s*$", re.I)
-BANK_IN = re.compile(r"\s*deposits and additions\b", re.I)
+                      r"|other withdrawals|checks paid|checks|(?:service\s+)?fees"
+                      # Totals rather than a breakdown, as credit unions, Bank of
+                      # America and UK banks print them.
+                      r"|withdrawals?\s*(?:/|and|&)\s*(?:other\s+)?(?:debits|subtractions)"
+                      r"|(?:total\s+)?(?:debits|withdrawals|money\s+out))\s*$", re.I)
+BANK_IN = re.compile(r"\s*(?:deposits?\s*(?:/|and|&)\s*(?:other\s+)?(?:additions|credits)"
+                     r"|(?:total\s+)?(?:deposits|credits|money\s+in))\b", re.I)
+# "Balance on 1 October 2026" opens a UK statement and "Balance on 31 October
+# 2026" closes it: the same label twice, told apart only by the date.
+DATED_BALANCE = re.compile(r"\s*balance\s+(?:on|as\s+(?:of|at)|at)\s+(.+?)\s*$", re.I)
 
 LOOSE_FIELDS = [
     ("minimum_payment",  r"minimum payment(?:\s*due)?\s*:?\s*(%s)"),
@@ -629,7 +638,9 @@ def summary_pairs(all_lines):
                 cells.append([w])
         for j, cell in enumerate(cells):
             text = " ".join(w["text"] for w in cell)
-            m = re.search(r"(%s)\s*$" % MONEY_INLINE, text)
+            # "$420.00 CR" is a credit: some cards print the payments total,
+            # or a balance in credit, that way.
+            m = re.search(r"(%s)\s*(CR|DR)?\s*$" % MONEY_INLINE, text, re.I)
             if not m:
                 continue
             head = text[:m.start()].strip()
@@ -637,7 +648,10 @@ def summary_pairs(all_lines):
                 if j == 0:
                     continue               # a bare figure with nothing to name it
                 head = " ".join(w["text"] for w in cells[j - 1])
-            pairs.append((head, parse_money(m.group(1))))
+            value = parse_money(m.group(1))
+            if value is not None and (m.group(2) or "").upper() == "CR":
+                value = -abs(value)
+            pairs.append((head, value))
     return pairs
 
 
@@ -698,9 +712,12 @@ def column_model(rows, headers, amount_col="auto"):
     elif amount_col == "second-last":
         balance = len(centers) - 1 if len(centers) >= 2 else None
 
+    # Separate money-in and money-out columns print every figure unsigned, so
+    # there is no printed sign for a polarity to correct: the column says it.
+    split = credit is not None and debit is not None
     return {"centers": centers, "coverage": coverage, "multi": multi,
             "balance": balance, "credit": credit, "debit": debit, "amount": amount,
-            "polarity": balance_polarity(rows, centers, balance)}
+            "polarity": None if split else balance_polarity(rows, centers, balance)}
 
 
 def balance_polarity(rows, centers, balance_col):
@@ -834,10 +851,17 @@ def parse_statement(path, password=None, amount_col="auto",
     page_headers = defaultdict(dict)
     for pi, ws in all_lines:
         hits = {}
-        for w in ws:
-            for role, rx in HEADER_ROLES:
-                if rx.match(w["text"].strip()):
-                    hits.setdefault(role, w["x1"])
+        for i, w in enumerate(ws):
+            # A heading can be two words ("Money in", "Money out"): try each
+            # word with the one after it, placed at the second word's edge.
+            nxt = ws[i + 1] if i + 1 < len(ws) else None
+            tries = [(w["text"].strip(), w["x1"])]
+            if nxt is not None:
+                tries.append((f"{w['text'].strip()} {nxt['text'].strip()}", nxt["x1"]))
+            for text, x1 in tries:
+                for role, rx in HEADER_ROLES:
+                    if rx.match(text):
+                        hits.setdefault(role, x1)
         if len(hits) >= 2:
             for role, x in hits.items():
                 page_headers[pi].setdefault(role, x)
@@ -908,7 +932,8 @@ def parse_statement(path, password=None, amount_col="auto",
     if len(votes) == 1:
         agreed = votes.pop()
         for m in models.values():
-            if m["polarity"] is None and m["balance"] is not None:
+            if m["polarity"] is None and m["balance"] is not None \
+                    and (m["credit"] is None or m["debit"] is None):
                 m["polarity"] = agreed
 
     if dump_columns:
@@ -935,23 +960,34 @@ def parse_statement(path, password=None, amount_col="auto",
                 print(f"           amounts on the line: {[m2[1] for m2 in c['monies']]}")
 
     # ---- pass 2: emit ----
-    txns, refs = [], []
+    txns, refs, printed = [], [], []
+    last_bal = {}          # page -> the balance printed on the line before
     for c in cands:
         model = models[c["page"]]
         centers = model["centers"]
         balance_col, credit_col = model["balance"], model["credit"]
         debit_col = model["debit"]
-        picks = []
+        picks, bal = [], None
         for _, val, x in c["monies"]:
             k = nearest(centers, x)
             if k is not None and k == balance_col:
+                bal = val
                 continue
             picks.append((k, val))
+        # A line without a balance breaks the chain: the next printed balance
+        # may move by several lines' worth.
+        before, last_bal[c["page"]] = last_bal.get(c["page"]), bal
         if not picks:
             continue
         k, amount = picks[-1]          # rightmost non-balance value
         if amount is None or amount == 0:
             continue
+        # Where the balance moved by exactly this line's amount, which way it
+        # moved is the sign, whatever the columns or the printed sign say.
+        moved = None
+        if bal is not None and before is not None and bal != before \
+                and abs(abs(bal - before) - abs(amount)) <= 0.011:
+            moved = bal - before
 
         d = parse_date(c["d1"], ref_year)
         if d is None:
@@ -980,7 +1016,10 @@ def parse_statement(path, password=None, amount_col="auto",
 
         # sign: the running balance first (it is arithmetic, not a guess), then
         # the column, then the section, then keywords.
-        if model["polarity"] is not None:
+        raw = amount
+        if moved is not None:
+            amount = abs(amount) if moved < 0 else -abs(amount)
+        elif model["polarity"] is not None:
             amount = amount * model["polarity"]
         elif credit_col is not None and k == credit_col:
             amount = -abs(amount)
@@ -996,6 +1035,7 @@ def parse_statement(path, password=None, amount_col="auto",
                     and amount > 0 and c["section"] != "debit":
                 amount = -amount
 
+        printed.append(raw)
         txns.append(Transaction(
             date=d.isoformat(),
             post_date=pd_.isoformat() if pd_ else "",
@@ -1044,14 +1084,32 @@ def parse_statement(path, password=None, amount_col="auto",
     # breakdown; summed, that is the same quantity. Folding it into the same
     # two fields lets a bank statement be reconciled on the same terms as a
     # card statement.
-    if "purchases" not in fields:
-        outs = [v for label, v in pairs if v is not None and BANK_OUT.match(label)]
-        if outs:
-            fields["purchases"] = round(sum(abs(v) for v in outs), 2)
+    dated = []
+    for label, v in pairs:
+        m = DATED_BALANCE.match(label)
+        d = parse_date(m.group(1), ref_year) if m and v is not None else None
+        if d:
+            dated.append((d, v))
+    if len({d for d, _ in dated}) >= 2:
+        fields.setdefault("previous_balance", min(dated)[1])
+        fields["new_balance"] = max(dated)[1]
     if "payments" not in fields:
         ins = [v for label, v in pairs if v is not None and BANK_IN.match(label)]
         if ins:
             fields["payments"] = -abs(ins[0])
+    if "purchases" not in fields:
+        outs = [abs(v) for label, v in pairs if v is not None and BANK_OUT.match(label)]
+        if outs:
+            # Usually a breakdown to add up, but some banks print a total next
+            # to its own parts. The opening balance, money in and closing
+            # balance are printed too, so the statement says which reading is
+            # right: the one its own balance equation agrees with.
+            readings = [round(sum(outs), 2), max(outs)]
+            prev, new = fields.get("previous_balance"), fields.get("new_balance")
+            money_in = abs(fields.get("payments") or 0.0)
+            fits = [r for r in readings if prev is not None and new is not None
+                    and _agrees(prev - r + money_in, new)]
+            fields["purchases"] = (fits or readings)[0]
 
     for key, pat in LOOSE_FIELDS:
         if key in fields:
@@ -1112,6 +1170,12 @@ def parse_statement(path, password=None, amount_col="auto",
         statement.reconcile_note = ("Investment account: its value is read, not its "
                                     "trades, so there is nothing to reconcile.")
     else:
+        # Without a balance or a money-in column, a line's sign is the printed
+        # one plus the section and keyword rules. That suits cards, but a bank
+        # that prints withdrawals negative comes out backwards, every line.
+        if not any(m["balance"] is not None or m["credit"] is not None
+                   or m["debit"] is not None for m in models.values()):
+            txns = _printed_convention(txns, printed, statement)
         reconcile(statement, txns, extra_note=balance_note)
 
     meta = {"statement": statement, "fields": fields,
@@ -1237,6 +1301,39 @@ def _agrees(extracted, printed):
     return abs(extracted - printed) <= max(0.02, abs(printed) * 0.005)
 
 
+def _charges_credits(txns, amounts):
+    charges = sum(a for t, a in zip(txns, amounts)
+                  if a > 0 and not FEE_OR_INTEREST.search(t.description))
+    return round(charges, 2), round(sum(-a for a in amounts if a < 0), 2)
+
+
+def _printed_convention(txns, printed, statement):
+    """Read every line with the bank's sign convention, if the totals say so.
+
+    A bank ledger prints a withdrawal negative and a deposit positive, the
+    reverse of the house convention. With no running balance to measure that
+    by, the statement's two printed totals decide: the lines are re-read as
+    printed-negative-is-money-out only when the guessed signs miss the totals
+    and that reading matches both of them. One choice for the whole statement,
+    held to two independent figures, is a reading of the layout, not a fit.
+    """
+    out, money_in = statement.purchases, statement.payments
+    if out is None or money_in is None or not txns or len(printed) != len(txns):
+        return txns
+    want = (abs(out), abs(money_in))
+    agree = lambda got: _agrees(got[0], want[0]) and _agrees(got[1], want[1])  # noqa: E731
+    if agree(_charges_credits(txns, [t.amount for t in txns])):
+        return txns
+    flipped = [-round(p, 2) for p in printed]
+    if not agree(_charges_credits(txns, flipped)):
+        return txns
+    fixed = [dataclasses.replace(t, amount=a, direction="out" if a > 0 else "in")
+             for t, a in zip(txns, flipped)]
+    statement.charges_extracted = round(sum(a for a in flipped if a > 0), 2)
+    statement.credits_extracted = round(sum(-a for a in flipped if a < 0), 2)
+    return fixed
+
+
 def reconcile(statement, txns, extra_note=""):
     """Check the extraction against the statement's own totals, in place.
 
@@ -1346,6 +1443,12 @@ def _report_file(name, txns, meta):
           f" | {meta['pages']}p | {meta['columns']} money column(s)"
           f"{' | balance column dropped' if meta['balance_col_dropped'] else ''}")
     print(f"    {len(txns)} transactions | charges ${out:,.2f} | credits ${inn:,.2f}")
+    if not txns and not meta["period"] and st.new_balance is None:
+        print("    does not look like a statement: no period, balance or account summary\n")
+        return
+    if not txns:
+        print("    looks like a statement, but no transaction lines were found in it.")
+        print(f"    finances report-bank \"{name}\" writes its layout, scrambled, to report the bank.")
     if meta["credit_share"] > 0.6 and len(txns) >= 5:
         print(f"    !! {meta['credit_share'] * 100:.0f}% of these are credits — on a card "
               f"statement that is almost always a sign error, not a real month.")
@@ -1509,7 +1612,8 @@ def main():
         db.close()
 
     if not all_txns:
-        sys.exit("No transactions extracted. Try --dump-text ./raw to inspect the text layer.")
+        sys.exit("No transactions extracted. finances report-bank FILE shows what the parser "
+                 "saw, with your details scrambled.")
 
     for key, files in periods.items():
         if len(files) > 1 and key[2]:

@@ -5,25 +5,25 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-medium transition-[background-color,color,opacity,transform] duration-200 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          "bg-[var(--color-ink)] text-[var(--color-surface)] hover:opacity-90",
+          "bg-[var(--color-accent)] text-[var(--color-on-accent)] hover:bg-[var(--color-accent-press)]",
         outline:
-          "border border-[var(--color-hairline)] bg-[var(--color-surface)] hover:bg-[var(--color-plane)]",
+          "bg-[var(--color-surface)] shadow-[inset_0_0_0_1px_var(--color-hairline)] hover:bg-[var(--color-plane)]",
         ghost: "hover:bg-[var(--color-plane)]",
         subtle:
           "bg-[var(--color-plane)] text-[var(--color-ink)] hover:bg-[var(--color-hairline)]",
         danger:
           "border border-[var(--color-critical)]/30 text-[var(--color-critical)] hover:bg-[var(--color-critical)]/10",
-        link: "text-[var(--color-series-1)] underline-offset-4 hover:underline",
+        link: "text-[var(--color-accent-text)] underline-offset-4 hover:underline",
       },
       size: {
-        sm: "h-8 px-3 text-xs",
-        default: "h-9 px-4",
-        lg: "h-10 px-5",
+        sm: "h-8 px-3.5 text-xs",
+        default: "h-10 px-5",
+        lg: "h-11 px-6",
         icon: "size-9",
       },
     },

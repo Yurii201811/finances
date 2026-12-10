@@ -1,0 +1,25 @@
+# finances layout v1
+# bank: Unknown
+# transactions: 5
+# Made up by hand: every name, number and amount here is invented.
+# A layout from a bank the parser has no file for:
+#   A UK current account: two-word Money out / Money in columns, unsigned
+#   figures, and the opening and closing balances both labelled "Balance on <date>".
+#
+        Example Bank plc
+        Your Current Account statement
+        1 October 2026 to 31 October 2026
+        Account number 12345678   Sort code 00-00-00
+
+        Balance on 1 October 2026                                        £850.00
+        Money in                                                       £2,400.00
+        Money out                                                        £731.20
+        Balance on 31 October 2026                                     £2,518.80
+
+        Date         Description                            Money out     Money in      Balance
+        01 Oct 26    Balance brought forward                                             850.00
+        02 Oct 26    TESCO STORES 2041                          31.20                    818.80
+        05 Oct 26    EXAMPLE LTD SALARY                                     2,400.00   3,218.80
+        09 Oct 26    DD COUNCIL TAX                            150.00                  3,068.80
+        15 Oct 26    STANDING ORDER RENT                       500.00                  2,568.80
+        20 Oct 26    TFL TRAVEL CH                              50.00                  2,518.80

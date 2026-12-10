@@ -2,6 +2,7 @@ import {
   AlertTriangle,
   CalendarHeart,
   FileText,
+  FlaskConical,
   Gauge,
   LayoutDashboard,
   MessageSquareText,
@@ -14,13 +15,21 @@ import {
   Sheet,
   Sun,
 } from "lucide-react"
+import * as React from "react"
 import { NavLink, Outlet, useLocation } from "react-router-dom"
 
 import { ClientSwitcher } from "@/components/ClientSwitcher"
+import { InstallHint } from "@/components/InstallHint"
 import { PhoneShare } from "@/components/PhoneShare"
 import { TrustPill } from "@/components/TrustPill"
 import { Button } from "@/components/ui/button"
-import { Skeleton, TooltipProvider } from "@/components/ui/misc"
+import {
+  Skeleton,
+  TooltipContent,
+  TooltipProvider,
+  TooltipRoot,
+  TooltipTrigger,
+} from "@/components/ui/misc"
 import { useTheme, type Theme } from "@/hooks/useApi"
 import { useReadOnly } from "@/hooks/useSession"
 import { DEMO } from "@/lib/demo"
@@ -36,9 +45,20 @@ const NAV = [
   { to: "/insights", label: "Insights", icon: Search },
   { to: "/ask", label: "Ask", icon: MessageSquareText },
   { to: "/plan", label: "Budgets & goals", icon: Gauge },
+  { to: "/what-if", label: "What if", icon: FlaskConical },
   { to: "/wrapped", label: "Wrapped", icon: CalendarHeart },
 ]
 
+function greeting(): string {
+  const h = new Date().getHours()
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"
+}
+
+/**
+ * The frame every page sits in: a misty page, one big rounded frame, an icon
+ * rail on the left (a floating glass bar on a phone), and the page's title set
+ * large at the top.
+ */
 export function Shell({
   summary,
   loading,
@@ -54,206 +74,215 @@ export function Shell({
   // The phone view cannot ask: questions need a key or a model on the computer.
   const nav = readOnly ? NAV.filter((n) => n.to !== "/ask") : NAV
   const current = NAV.find((n) => (n.end ? pathname === n.to : pathname.startsWith(n.to)))
+  const title = current?.end ? greeting() : (current?.label ?? "Not found")
+
+  // The phone bar scrolls sideways: keep the section you are on in view.
+  const bar = React.useRef<HTMLElement>(null)
+  React.useEffect(() => {
+    bar.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: "nearest", inline: "center" })
+  }, [pathname])
 
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-        {/* ---------------------------------------------------------- rail */}
-        <aside className="sticky top-0 z-30 hidden h-screen flex-col border-r border-[var(--color-hairline)] bg-[var(--color-surface)] lg:flex">
-          <div className="px-5 py-5">
-            <p className="text-sm font-semibold tracking-tight">finances</p>
-            <p className="mt-0.5 text-xs text-[var(--color-ink-muted)]">
-              from your statements
-            </p>
-          </div>
-          <ClientSwitcher />
+    <TooltipProvider delayDuration={150}>
+      <div className="min-h-dvh lg:p-4 min-[1700px]:p-6">
+        <div className="relative mx-auto max-w-[1560px] lg:grid lg:min-h-[calc(100dvh-2rem)] lg:grid-cols-[5.25rem_minmax(0,1fr)] lg:rounded-[var(--radius-frame)] lg:bg-[var(--color-frame)] min-[1700px]:min-h-[calc(100dvh-3rem)]">
+          {/* ---------------------------------------------------------- rail */}
+          <aside className="sticky top-4 z-30 hidden h-[calc(100dvh-2rem)] flex-col items-center py-6 lg:flex min-[1700px]:top-6 min-[1700px]:h-[calc(100dvh-3rem)]">
+            <NavLink
+              to="/"
+              aria-label="finances, from your statements"
+              className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[var(--color-accent-deep)] text-xl font-light text-[var(--color-on-accent)] shadow-[var(--shadow-pill)]"
+            >
+              f
+            </NavLink>
 
-          <nav className="flex-1 space-y-0.5 px-3">
-            {nav.map(({ to, label, icon: Icon, end }) => (
-              <NavLink
-                key={to}
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
-                    isActive
-                      ? "bg-[var(--color-plane)] font-medium text-[var(--color-ink)]"
-                      : "text-[var(--color-ink-secondary)] hover:bg-[var(--color-plane)]",
-                  )
-                }
-              >
-                <Icon className="size-4 shrink-0" strokeWidth={1.75} />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
+            <nav
+              aria-label="Sections"
+              className="no-scrollbar mt-8 grid min-h-0 flex-1 content-start gap-2 overflow-y-auto px-2 pb-2"
+            >
+              {nav.map(({ to, label, icon: Icon, end }) => (
+                <TooltipRoot key={to}>
+                  <TooltipTrigger asChild>
+                    <NavLink
+                      to={to}
+                      end={end}
+                      aria-label={label}
+                      // A plain string: the tooltip trigger merges class names,
+                      // and would turn NavLink's function form into text.
+                      className={cn(
+                        "grid size-12 place-items-center rounded-full transition-[background-color,color,transform] duration-200 active:scale-95",
+                        to === current?.to
+                          ? "bg-[var(--color-accent)] text-[var(--color-on-accent)]"
+                          : "text-[var(--color-ink-muted)] hover:bg-[var(--color-surface)] hover:text-[var(--color-ink)]",
+                      )}
+                    >
+                      <Icon className="size-[1.375rem]" strokeWidth={1.7} />
+                    </NavLink>
+                  </TooltipTrigger>
+                  <TooltipContent side="right" className="rounded-full px-3 py-1.5 font-medium">
+                    {label}
+                  </TooltipContent>
+                </TooltipRoot>
+              ))}
+            </nav>
 
-          <div className="space-y-3 border-t border-[var(--color-hairline)] p-4">
-            {summary && (
-              <dl className="space-y-1 text-xs">
-                <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--color-ink-muted)]">Period</dt>
-                  <dd className="tnum text-right text-[var(--color-ink-secondary)]">
-                    {summary.monthsCovered} months
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--color-ink-muted)]">Accounts</dt>
-                  <dd className="tnum text-[var(--color-ink-secondary)]">
-                    {summary.accounts.length}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt className="text-[var(--color-ink-muted)]">Rows</dt>
-                  <dd className="tnum text-[var(--color-ink-secondary)]">
-                    {summary.transactions.toLocaleString()}
-                  </dd>
-                </div>
-              </dl>
-            )}
             <ThemeToggle theme={theme} setTheme={setTheme} />
-          </div>
-        </aside>
+          </aside>
 
-        {/* --------------------------------------------------------- main */}
-        <div className="flex min-w-0 flex-col">
-          <header className="sticky top-0 z-20 border-b border-[var(--color-hairline)] bg-[var(--color-plane)]/85 backdrop-blur">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:px-8">
-              <div className="min-w-0 flex-1">
-                <h1 className="truncate text-base font-semibold tracking-tight">
-                  {current?.label ?? "Overview"}
-                </h1>
+          {/* --------------------------------------------------------- main */}
+          <div className="flex min-w-0 flex-col px-4 pt-[calc(1.25rem+env(safe-area-inset-top,0px))] pb-[calc(7rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:py-7 lg:pr-8 lg:pb-8 lg:pl-2">
+            <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+              <div className="min-w-0">
+                <h1 className="t-display text-[clamp(2.25rem,1.4rem+2.4vw,3.5rem)]">{title}</h1>
                 {summary?.firstDate && (
-                  <p className="truncate text-xs text-[var(--color-ink-muted)]">
+                  <p className="tnum mt-2 text-sm text-[var(--color-ink-muted)]">
                     {dateLabel(summary.firstDate)} – {dateLabel(summary.lastDate)}
+                    <span aria-hidden> · </span>
+                    {summary.monthsCovered} months
+                    <span aria-hidden> · </span>
+                    {summary.accounts.length} account{summary.accounts.length === 1 ? "" : "s"}
+                    <span aria-hidden> · </span>
+                    {summary.transactions.toLocaleString()} rows
                   </p>
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {loading && !summary ? (
                   <Skeleton className="h-6 w-28 rounded-full" />
                 ) : (
                   summary && <TrustPill coverage={summary.coverage} />
                 )}
-                {summary && summary.transactions > 0 && (
-                  <Button variant="ghost" size="sm" asChild>
-                    <a
-                      href={DEMO ? `${import.meta.env.BASE_URL}demo-api/export.xlsx` : "/api/export.xlsx"}
-                      download
-                      aria-label="Download everything as an Excel workbook"
-                      title="Transactions, months, categories, subscriptions and statements, one sheet each"
-                    >
-                      <Sheet />
-                      <span className="hidden sm:inline">Excel</span>
-                    </a>
-                  </Button>
-                )}
                 {DEMO ? (
                   <a
                     href="https://github.com/roshanlam/finances"
-                    className="rounded-full border border-[var(--color-hairline)] px-2 py-0.5 text-xs text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]"
+                    className="rounded-full bg-[var(--color-plane)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-ink-secondary)] hover:text-[var(--color-ink)]"
                     title="Every number here is invented. Install it to read your own statements."
                   >
                     Demo, made-up data
                   </a>
                 ) : (
                   readOnly && (
-                    <span className="rounded-full border border-[var(--color-hairline)] px-2 py-0.5 text-xs text-[var(--color-ink-secondary)]">
+                    <span className="rounded-full bg-[var(--color-plane)] px-2.5 py-0.5 text-xs font-medium text-[var(--color-ink-secondary)]">
                       Read-only
                     </span>
                   )
                 )}
-                {!DEMO && <PhoneShare />}
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={onRefresh}
-                  aria-label="Reload data"
-                  title="Reload data"
-                >
-                  <RefreshCw className={cn(loading && "animate-spin")} />
-                </Button>
+                <div className="flex items-center gap-1 rounded-full bg-[var(--color-surface)] p-1 shadow-[var(--shadow-pill)]">
+                  {summary && summary.transactions > 0 && (
+                    <Button variant="ghost" size="sm" asChild>
+                      <a
+                        href={DEMO ? `${import.meta.env.BASE_URL}demo-api/export.xlsx` : "/api/export.xlsx"}
+                        download
+                        aria-label="Download everything as an Excel workbook"
+                        title="Transactions, months, categories, subscriptions and statements, one sheet each"
+                      >
+                        <Sheet />
+                        <span className="hidden sm:inline">Excel</span>
+                      </a>
+                    </Button>
+                  )}
+                  {!DEMO && <PhoneShare />}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8"
+                    onClick={onRefresh}
+                    aria-label="Reload data"
+                    title="Reload data"
+                  >
+                    <RefreshCw className={cn(loading && "animate-spin")} />
+                  </Button>
+                  <span className="lg:hidden">
+                    <ThemeToggle theme={theme} setTheme={setTheme} compact />
+                  </span>
+                </div>
               </div>
-            </div>
+            </header>
 
-            {/* The rail is desktop-only; below lg the nav moves in here. */}
-            <nav className="scroll-x flex gap-1 border-t border-[var(--color-hairline)] px-3 py-1.5 lg:hidden">
-              {nav.map(({ to, label, icon: Icon, end }) => (
-                <NavLink
-                  key={to}
-                  to={to}
-                  end={end}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap",
-                      isActive
-                        ? "bg-[var(--color-surface)] font-medium"
-                        : "text-[var(--color-ink-secondary)]",
-                    )
-                  }
-                >
-                  <Icon className="size-3.5" strokeWidth={1.75} />
-                  {label}
-                </NavLink>
-              ))}
-            </nav>
-          </header>
+            <ClientSwitcher />
 
-          <main className="min-w-0 flex-1 px-5 py-6 sm:px-8">
-            {summary && <FxNotice missing={summary.fxMissing} base={summary.currency} />}
-            <Outlet />
-          </main>
+            <main className="min-w-0 flex-1">
+              {readOnly && !DEMO && <InstallHint />}
+              {summary && <FxNotice missing={summary.fxMissing} base={summary.currency} />}
+              <Outlet />
+            </main>
 
-          <footer className="px-5 pb-6 sm:px-8">
-            <p className="text-xs text-[var(--color-ink-muted)]">
-              Read from your own statements. Nothing leaves this machine unless you ask Claude or OpenAI.
-            </p>
-          </footer>
+            <footer className="pt-8">
+              <p className="text-xs text-[var(--color-ink-muted)]">
+                Read from your own statements. Nothing leaves this machine unless you ask Claude or OpenAI.
+              </p>
+            </footer>
+          </div>
         </div>
+
+        {/* The rail is desktop-only; on a phone the sections float at the bottom. */}
+        <nav
+          ref={bar}
+          aria-label="Sections"
+          className="glass no-scrollbar fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] z-40 flex gap-1 overflow-x-auto rounded-full p-1.5 lg:hidden"
+        >
+          {nav.map(({ to, label, icon: Icon, end }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                cn(
+                  "flex min-w-[4.5rem] flex-1 flex-col items-center gap-0.5 rounded-full px-2 py-1.5 text-[11px] font-medium whitespace-nowrap transition-colors",
+                  isActive
+                    ? "bg-[var(--color-surface)] font-semibold text-[var(--color-accent-text)] shadow-[var(--shadow-pill)]"
+                    : "text-[var(--color-ink-muted)]",
+                )
+              }
+            >
+              <Icon className="size-5" strokeWidth={1.7} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
       </div>
     </TooltipProvider>
   )
 }
 
+const THEMES: { value: Theme; icon: React.ElementType; label: string }[] = [
+  { value: "light", icon: Sun, label: "Light" },
+  { value: "dark", icon: Moon, label: "Dark" },
+  { value: "system", icon: Monitor, label: "System" },
+]
+
+/** One round button that steps light, dark, system. */
 function ThemeToggle({
   theme,
   setTheme,
+  compact = false,
 }: {
   theme: Theme
   setTheme: (t: Theme) => void
+  compact?: boolean
 }) {
-  const options: { value: Theme; icon: React.ElementType; label: string }[] = [
-    { value: "light", icon: Sun, label: "Light" },
-    { value: "dark", icon: Moon, label: "Dark" },
-    { value: "system", icon: Monitor, label: "System" },
-  ]
+  const i = Math.max(0, THEMES.findIndex((t) => t.value === theme))
+  const { icon: Icon, label } = THEMES[i]
+  const next = THEMES[(i + 1) % THEMES.length]
+  const text = `Colour theme: ${label}. Switch to ${next.label.toLowerCase()}.`
   return (
-    <div
-      className="flex rounded-md border border-[var(--color-hairline)] p-0.5"
-      role="group"
-      aria-label="Colour theme"
+    <button
+      type="button"
+      onClick={() => setTheme(next.value)}
+      aria-label={text}
+      title={text}
+      className={cn(
+        "grid shrink-0 place-items-center rounded-full text-[var(--color-ink-muted)] transition-[background-color,color,transform] duration-200 hover:text-[var(--color-ink)] active:scale-95",
+        compact
+          ? "size-8 hover:bg-[var(--color-plane)]"
+          : "size-11 bg-[var(--color-surface)] shadow-[var(--shadow-pill)]",
+      )}
     >
-      {options.map(({ value, icon: Icon, label }) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => setTheme(value)}
-          aria-pressed={theme === value}
-          title={label}
-          className={cn(
-            "flex flex-1 items-center justify-center rounded-[5px] py-1 transition-colors",
-            theme === value
-              ? "bg-[var(--color-plane)] text-[var(--color-ink)]"
-              : "text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]",
-          )}
-        >
-          <Icon className="size-3.5" strokeWidth={1.75} />
-          <span className="sr-only">{label}</span>
-        </button>
-      ))}
-    </div>
+      <Icon className={compact ? "size-4" : "size-5"} strokeWidth={1.7} />
+    </button>
   )
 }
 
@@ -285,7 +314,7 @@ function FxNotice({
             </span>{" "}
             {n === 1 ? "transaction isn't" : "transactions aren't"} counted in these{" "}
             {base ?? ""} totals — set a rate with{" "}
-            <code className="rounded bg-[var(--color-plane)] px-1 py-0.5 font-mono">
+            <code className="rounded bg-[var(--color-surface)] px-1 py-0.5 font-mono">
               finances fx {cur}=&lt;rate&gt;
             </code>
           </p>

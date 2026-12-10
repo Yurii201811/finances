@@ -14,7 +14,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "h-9 w-full rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] px-3 text-sm",
+      "h-10 w-full rounded-xl border border-transparent bg-[var(--color-plane)] px-3.5 text-sm transition-shadow focus-visible:shadow-[0_0_0_2px_var(--color-accent)] focus-visible:outline-none",
       "placeholder:text-[var(--color-ink-muted)] disabled:opacity-50",
       className,
     )}
@@ -63,13 +63,13 @@ export const Progress = React.forwardRef<
   <ProgressPrimitive.Root
     ref={ref}
     className={cn(
-      "relative h-1.5 w-full overflow-hidden rounded-full bg-[var(--color-hairline)]",
+      "relative h-2 w-full overflow-hidden rounded-full bg-[var(--color-plane)]",
       className,
     )}
     {...props}
   >
     <ProgressPrimitive.Indicator
-      className={cn("h-full transition-transform", indicatorClassName ?? "bg-[var(--color-ink)]")}
+      className={cn("h-full rounded-full transition-transform duration-700 ease-[var(--ease-out)]", indicatorClassName ?? "bg-[var(--color-ink)]")}
       style={{ transform: `translateX(-${100 - (value ?? 0)}%)` }}
     />
   </ProgressPrimitive.Root>
@@ -91,8 +91,8 @@ export const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "z-50 max-w-xs rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] px-2.5 py-1.5",
-        "text-xs text-[var(--color-ink)] shadow-lg",
+        "z-50 max-w-xs rounded-xl bg-[var(--color-ink)] px-3 py-2",
+        "text-xs leading-relaxed text-[var(--color-surface)] shadow-[var(--shadow-float)]",
         className,
       )}
       {...props}

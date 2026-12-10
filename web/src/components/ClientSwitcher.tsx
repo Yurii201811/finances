@@ -39,7 +39,7 @@ export function ClientSwitcher() {
   }
 
   return (
-    <div className="space-y-2 border-b border-[var(--color-hairline)] px-5 pb-4" data-write>
+    <div className="card mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3" data-write>
       <label className="flex items-center gap-1.5 text-xs text-[var(--color-ink-muted)]">
         <Briefcase className="size-3.5" aria-hidden /> Client
       </label>
@@ -48,7 +48,7 @@ export function ClientSwitcher() {
           value={data.current ?? ""}
           onChange={(e) => void open(e.target.value)}
           aria-label="Open a client's books"
-          className="w-full rounded-md border border-[var(--color-hairline)] bg-[var(--color-surface)] px-2 py-1.5 text-sm"
+          className="h-9 rounded-full border-0 bg-[var(--color-plane)] px-3 text-sm"
         >
           {!data.current && <option value="">Choose a client</option>}
           {data.clients.map((c) => (

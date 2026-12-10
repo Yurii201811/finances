@@ -68,8 +68,8 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
         className={cn(
           'flex items-center gap-1 self-start select-none',
           isGlass
-            ? 'p-1 rounded-full bg-[var(--color-surface)] border border-[var(--color-hairline)]'
-            : 'p-1 rounded-lg bg-[var(--color-surface)] border border-[var(--color-hairline)]',
+            ? 'p-1 rounded-full bg-[var(--color-surface)] shadow-[var(--shadow-pill)]'
+            : 'p-1 rounded-full bg-[var(--color-surface)] shadow-[var(--shadow-pill)]',
           tabsContainerClassName
         )}
       >
@@ -85,7 +85,7 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
                 'relative text-xs sm:text-sm font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-series-1)]/60 select-none flex items-center gap-2 cursor-pointer',
                 isGlass
                   ? 'px-4 py-1.5 rounded-full'
-                  : 'px-3.5 py-1.5 rounded-md',
+                  : 'px-4 py-1.5 rounded-full',
                 isActive
                   ? 'text-[var(--color-ink)]'
                   : 'text-[var(--color-ink-muted)] hover:text-[var(--color-ink-secondary)]'
@@ -97,8 +97,8 @@ export const AnimatedTabs: React.FC<AnimatedTabsProps> = ({
                   className={cn(
                     'absolute inset-0 shadow-xs',
                     isGlass
-                      ? 'rounded-full bg-[var(--color-raised)] border border-[var(--color-hairline)]'
-                      : 'rounded-md bg-[var(--color-raised)] border border-[var(--color-hairline)]'
+                      ? 'rounded-full bg-[var(--color-accent-soft)]'
+                      : 'rounded-full bg-[var(--color-accent-soft)]'
                   )}
                   transition={motionTransitions.springMorph}
                 />
